@@ -48,18 +48,22 @@ Own name and mark; no Claude logo or wordmark. **(call)**
 - **Only my voice** = VoxLock with the normal sample, then a voiceprint gate that closes after ~0.8 s of
   evidence that the speaker is not the user. The gate covers the similar-voice failure above.
 - **Quiet** = below the learned usual level by a margin. Quiet with vocal tone: boost to the usual level.
-  Quiet without vocal tone (whisper): VoxLock with the whispered sample, then rebuild.
+  Quiet without vocal tone (whisper): rebuild directly.
+- VoxLock is not used on whispers: in the finished engine it raised word errors from 0-2% to 15-58%. A whisper
+  voiceprint decides whether a whisper is the user's; the short whispered passage is learned for that.
 - **Rebuild** = kNN-VC: WavLM layer 6 features matched to the user's own recordings, then HiFi-GAN.
   Matching uses a simulated-whisper copy of the sample, paired frame by frame with the original.
 - With "Make it sound normal" on, all sound is delayed equally so switching between paths is seamless.
-- Learning therefore also asks for a short whispered passage. **(call)**
+- Only a voice already recognised as the user's is raised, so a quiet stranger never is. **(call)**
+- Delay: about 0.2 s normally, 0.6-0.8 s with "Make it sound normal" on (measured 0.69 s in a simulated live run).
 
 ## Constraints
 - A Windows virtual microphone needs a signed driver, so the app uses VB-CABLE, which the user installs
   themselves. It appears as "CABLE Output" unless renamed in Windows sound settings.
 - Known limit: someone talking loudly over a whisper is not removed reliably.
 - Licences: VoxLock, sherpa-onnx Apache-2.0; kNN-VC MIT.
-- Built on Linux: Windows audio, the driver and a real microphone cannot be tested here.
+- Built on Linux: Windows audio, the driver and a real microphone cannot be tested here. Under Wine the
+  Windows packages import together and the models load; the engine itself could not run there (Wine lacks an instruction set).
 
 ## Left to the builder
 Python, onnxruntime, sounddevice, PySide6; thresholds; packaging.
