@@ -15,6 +15,11 @@ where they cannot speak up.
 4. **Make it sound normal**: off by default; acts only on quieter-than-usual speech. Normal speech passes.
 5. **Test**: record 10 seconds, play before and after.
 
+## Look (requested by the user)
+Curved window corners and an easy-to-read interface in the style of a terminal assistant such as the
+Claude CLI: dark warm background, monospace text, one accent colour, rounded boxes, single-key shortcuts.
+Own name and mark; no Claude logo or wordmark. **(call)**
+
 ## Non-goals and anti-goals
 - No cloud processing, no accounts, no saved meeting audio.
 - No voice import from files: the sample is read live, so the app is for the user's own voice. **(call)**
@@ -36,6 +41,7 @@ where they cannot speak up.
 | Voiceprint, 1.2 s clips | 0% errors over 4 speakers; 0.5 s clips 1.2% |
 | VoxLock isolation | One pair separated perfectly even at +5 dB; one similar-sounding pair not separated |
 | VoxLock on whispers | Normal sample suppresses whisper by ~20 dB; whispered sample keeps it through babble |
+| Lighter noise removers on whispers | DPDFNet raised word errors from 0% to as much as 62%, so not used there |
 | VoxLock slice size | Must be >= 40 ms; 8 ms slices run 4-6x too slow |
 
 ## Sound path (16 kHz mono, 64 ms slices)
