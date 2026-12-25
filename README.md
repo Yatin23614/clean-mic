@@ -5,7 +5,7 @@ normal voice. Everything runs on your own computer; nothing is uploaded.
 
 ## Install (Windows 10 version 1809 or later, or Windows 11, 64-bit)
 
-1. Run **CleanMic-Setup.exe**. It needs no administrator rights and no internet, and about 700 MB of space.
+1. Download **CleanMic-Setup.exe** from the [Releases page](../../releases) and run it. It needs no administrator rights and no internet, and about 700 MB of space.
    Windows may say it "protected your PC", because the installer isn't signed with a paid certificate. Choose
    **More info**, then **Run anyway**.
 2. Install the free virtual cable from <https://vb-audio.com/Cable/> (run its setup as administrator), then restart Windows.
