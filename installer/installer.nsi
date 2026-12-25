@@ -23,13 +23,16 @@ VIAddVersionKey "LegalCopyright" ""
 !define MUI_ICON "icon.ico"
 !define MUI_UNICON "icon.ico"
 !define MUI_ABORTWARNING
+!define MUI_WELCOMEFINISHPAGE_BITMAP "side.bmp"
+!define MUI_UNWELCOMEFINISHPAGE_BITMAP "side.bmp"
 
 !define MUI_WELCOMEPAGE_TITLE "Install Clean Mic"
 !define MUI_WELCOMEPAGE_TEXT "A microphone for meetings that only lets your voice through, and can turn quiet speech or a whisper into your normal voice.$\r$\n$\r$\nEverything runs on this computer. Nothing you say is uploaded.$\r$\n$\r$\nIt needs about 700 MB and no administrator rights."
 !insertmacro MUI_PAGE_WELCOME
 !insertmacro MUI_PAGE_INSTFILES
 !define MUI_FINISHPAGE_TITLE "Clean Mic is installed"
-!define MUI_FINISHPAGE_TEXT "Open it and read a few sentences aloud so it can learn your voice.$\r$\n$\r$\nMeeting apps also need the free VB-CABLE to hear Clean Mic. If it isn't installed yet, Clean Mic will take you to the download."
+!define MUI_FINISHPAGE_TEXT_LARGE
+!define MUI_FINISHPAGE_TEXT "Open it and read a few sentences aloud so it can learn your voice.$\r$\n$\r$\nMeeting apps also need the free VB-CABLE. Clean Mic will show you where to get it."
 !define MUI_FINISHPAGE_RUN "$INSTDIR\CleanMic.exe"
 !define MUI_FINISHPAGE_RUN_TEXT "Open Clean Mic now"
 !insertmacro MUI_PAGE_FINISH
