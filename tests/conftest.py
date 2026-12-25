@@ -6,6 +6,7 @@ import tempfile
 import wave
 from pathlib import Path
 
+import clean_mic  # noqa: F401  (first, so its processor settings apply to numpy)
 import numpy as np
 import pytest
 

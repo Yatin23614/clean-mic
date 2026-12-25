@@ -10,6 +10,9 @@ normal voice. Everything runs on your own computer; nothing is uploaded.
 3. Install the free virtual cable from <https://vb-audio.com/Cable/> (run its setup as administrator), then restart Windows.
 4. Double-click **start.bat**, press Space, and read the sentences aloud. The last six are whispered.
 
+**Updating:** close Clean Mic, unzip the new version over the old folder and choose to replace files. No need to run
+setup or learn your voice again.
+
 ## In a meeting
 
 Choose **CABLE Output (VB-Audio Virtual Cable)** as the microphone in Zoom, Meet or Teams, and turn off the
@@ -27,7 +30,8 @@ Keys work while the Clean Mic window is in front.
 
 ## Good to know
 
-- **Delay:** roughly 0.2 seconds normally, and 0.6 to 0.8 seconds with "Make it sound normal" on. There is one
+- **Delay:** roughly 0.2 seconds normally, and 0.3 seconds with "Make it sound normal" on. A slower computer adds a
+  little more by itself, up to about 0.55 seconds, to avoid gaps. There is one
   short pause when you switch it.
 - **Similar voices:** someone who sounds a lot like you can be heard for just under a second before being blocked.
 - **Whispering while someone near you talks loudly** does not work well: their voice masks yours.

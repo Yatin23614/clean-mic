@@ -55,7 +55,10 @@ Own name and mark; no Claude logo or wordmark. **(call)**
   Matching uses a simulated-whisper copy of the sample, paired frame by frame with the original.
 - With "Make it sound normal" on, all sound is delayed equally so switching between paths is seamless.
 - Only a voice already recognised as the user's is raised, so a quiet stranger never is. **(call)**
-- Delay: about 0.2 s normally, 0.6-0.8 s with "Make it sound normal" on (measured 0.69 s in a simulated live run).
+- Delay with "Make it sound normal" on: 0.28 s in a simulated live run on 4 cores (0.69 s in the first version).
+  Steps of 120 ms with 40 ms of look-ahead and a 20-frame encoder window. Whisper word errors, two speakers: 4% and 7%
+  in quiet (first version 4% and 0%), 21% and 16% with loud chatter (first version 12% and 4%).
+- Pieces are shifted by up to 10 ms so their waveforms line up where they join.
 
 ## Constraints
 - A Windows virtual microphone needs a signed driver, so the app uses VB-CABLE, which the user installs

@@ -15,7 +15,7 @@ FILES = {
     "enroll.onnx": 12_000_000,
     "chunk_int8.onnx": 66_000_000,
     "voiceprint.onnx": 29_000_000,
-    "wavlm6.int8.onnx": 120_000_000,
+    "encoder.int8.onnx": 120_000_000,
     "vocoder.onnx": 50_000_000,
 }
 

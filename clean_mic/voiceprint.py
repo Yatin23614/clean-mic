@@ -14,6 +14,7 @@ RECHECK = int(0.2 * RATE)
 WARY_FOR = 10 * RATE
 WARY_ENOUGH = int(0.5 * RATE)
 FAINT = 0.18  # about -15 dB
+CLEARLY = 0.1  # this far under the threshold is certainly someone else
 
 
 @lru_cache(maxsize=1)
@@ -59,11 +60,11 @@ class Gate:
 
     def _new_utterance(self) -> None:
         self._heard = np.zeros(0, np.float32)
-        self._total = self._quiet = self._unchecked = 0
+        self._total = self._quiet = self._unchecked = self._doubts = 0
         self.volume = FAINT if self._wary > 0 else 1.0
 
-    def _matches(self, x: np.ndarray) -> bool:
-        return float(self._print @ voiceprint(x)) >= self._threshold
+    def _likeness(self, x: np.ndarray) -> float:
+        return float(self._print @ voiceprint(x))
 
     def feed(self, x: np.ndarray, floor_db: float) -> float:
         if self._trusting:
@@ -82,8 +83,18 @@ class Gate:
         self._unchecked += len(new)
         if self._total >= (WARY_ENOUGH if self._wary else ENOUGH) and self._unchecked >= RECHECK:
             self._unchecked = 0
-            is_me = self._matches(self._heard) or self._matches(self._heard[-ENOUGH:])
-            self.recognised = is_me
-            self.volume = 1.0 if is_me else 0.0
-            self._wary = 0 if is_me else WARY_FOR
+            likeness = self._likeness(self._heard)
+            if likeness < self._threshold and len(self._heard) > ENOUGH:
+                likeness = max(likeness, self._likeness(self._heard[-ENOUGH:]))
+            self._judge(likeness)
         return self.volume
+
+    def _judge(self, likeness: float) -> None:
+        """One close call must never mute the user, so blocking takes clear or repeated evidence."""
+        if likeness >= self._threshold:
+            self._doubts = 0
+            self.recognised, self.volume, self._wary = True, 1.0, 0
+            return
+        self._doubts += 1
+        if self._total >= ENOUGH and (likeness < self._threshold - CLEARLY or self._doubts >= 3):
+            self.recognised, self.volume, self._wary = False, 0.0, WARY_FOR

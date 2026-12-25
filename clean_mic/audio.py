@@ -7,10 +7,10 @@ import sounddevice as sd
 
 from .sound import RATE
 
-BLOCK = 512
+BLOCK = 256
 CABLE_IN = "cable input"  # we play into this; meeting apps see it as "CABLE Output"
 MAX_BACKLOG = RATE // 2  # never fall more than half a second behind
-START_CUSHION = {False: RATE // 16, True: RATE // 6}  # rebuilding works in bigger steps, so it needs more
+START_CUSHION = {False: RATE // 16, True: RATE // 11}  # rebuilding is more work, so it needs more
 MAX_CUSHION = int(RATE * 0.35)
 
 
@@ -48,7 +48,7 @@ def _is_windows() -> bool:
 
 def _open(stream, what: str, **options):
     try:
-        opened = stream(samplerate=RATE, dtype="float32", extra_settings=_shared(), **options)
+        opened = stream(samplerate=RATE, dtype="float32", latency="low", extra_settings=_shared(), **options)
         opened.start()
         return opened
     except (sd.PortAudioError, ValueError) as error:
@@ -154,7 +154,7 @@ class Live:
                 return
             if self._playing:  # ran dry: this computer needs a little more time, so hold more ready
                 self._playing = False
-                self._cushion = min(self._cushion + RATE // 25, MAX_CUSHION)
+                self._cushion = min(self._cushion + RATE // 50, MAX_CUSHION)
         data.fill(0)
 
     @property

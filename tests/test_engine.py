@@ -3,6 +3,7 @@ import pytest
 
 from clean_mic.engine import Engine
 from clean_mic.sound import RATE, level_db, simulate_whisper, voiced_fraction
+from clean_mic.voiceprint import Gate
 
 from conftest import scaled
 
@@ -98,3 +99,35 @@ def test_whisper_in_a_noisy_room_is_still_rebuilt(me, voice, noise):
     whisper = scaled(simulate_whisper(voice(me[0], 60, 4), seed=9), -46)
     y = aligned(Engine(me[2], True, True), whisper + noise("AirConditioner_1", len(whisper), -60))
     assert voiced_fraction(y) > 0.3 and abs(level_db(y) - me[2].usual_db) < 5
+
+
+def test_delay_stays_short(me):
+    assert Engine(me[2], True, True).delay <= 0.16 * RATE
+
+
+def test_one_close_call_does_not_mute_me_but_clear_or_repeated_ones_do(me):
+    gate = Gate(me[2].normal_print, 0.5)
+    speech = np.full(RATE, 0.1, np.float32)
+
+    def hear(*likeness):
+        gate.reset()
+        for value in likeness:
+            gate._likeness = lambda _, value=value: value
+            gate.feed(speech, -60)
+        return gate.volume
+
+    assert hear(0.7, 0.48, 0.7) == 1
+    assert hear(0.7, 0.48, 0.48) == 1
+    assert hear(0.7, 0.48, 0.48, 0.48) == 0
+    assert hear(0.35) == 0
+
+
+def test_going_back_and_forth_between_whisper_and_voice_never_blocks_me(me, voice):
+    loud = voice(me[0], 80, 2)
+    whisper = scaled(simulate_whisper(voice(me[0], 84, 2), seed=7), -46)
+    engine, seen = Engine(me[2], True, True), []
+    x = np.concatenate([loud, whisper, loud])
+    for i in range(0, len(x), 1024):
+        engine.push(x[i : i + 1024])
+        seen.append(engine.status)
+    assert "blocked" not in seen and "rebuilding" in seen

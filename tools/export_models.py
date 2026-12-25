@@ -11,7 +11,7 @@ from pathlib import Path
 import torch
 from onnxruntime.quantization import QuantType, quantize_dynamic
 
-WINDOW = 66 * 320 + 80  # must match clean_mic.rebuild.WINDOW
+WINDOW = 20 * 320 + 80  # must match clean_mic.rebuild.WINDOW
 
 
 def main(clone: Path, checkpoints: Path, out: Path) -> None:
@@ -47,7 +47,7 @@ def main(clone: Path, checkpoints: Path, out: Path) -> None:
         full = Path(tmp) / "wavlm6.onnx"
         torch.onnx.export(Encoder().eval(), (torch.randn(1, WINDOW) * 0.05,), full, input_names=["wav"],
                           output_names=["feat"], opset_version=17, dynamo=False)
-        quantize_dynamic(full, out / "wavlm6.int8.onnx", weight_type=QuantType.QInt8,
+        quantize_dynamic(full, out / "encoder.int8.onnx", weight_type=QuantType.QInt8,
                          op_types_to_quantize=["MatMul", "Gemm"])
     torch.onnx.export(vocoder, (torch.randn(1, 28, 1024),), out / "vocoder.onnx", input_names=["feat"],
                       output_names=["wav"], dynamic_axes={"feat": {1: "t"}, "wav": {2: "n"}},

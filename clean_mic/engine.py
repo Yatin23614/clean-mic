@@ -9,12 +9,15 @@ from . import rebuild
 from .isolate import LAG, Isolator
 from .profile import Profile, write_wav
 from .sound import FRAME, RATE, frame_db, gain, level_db, voiced_fraction
-from .voiceprint import Gate
+from .voiceprint import Gate, voiceprint
 
 FADE = 160
 RAMP = np.linspace(0, 1, FADE, endpoint=False, dtype=np.float32)
 QUIET_ENTER, QUIET_LEAVE = 8.0, 5.0
 MAX_BOOST = 30.0
+IDLE_HOPS = 5  # about 0.6 s without speech
+TONED_HOPS = 3  # about 0.4 s of vocal tone before a whisper counts as quiet speech
+UNSURE_HOPS = 8  # about 1 s of quiet before normal speech counts as quiet
 
 
 def _limit(x: np.ndarray) -> np.ndarray:
@@ -68,10 +71,10 @@ class _Full:
     changing between the three routes is seamless."""
 
     hop = rebuild.NOW * FRAME
-    look = rebuild.AFTER * FRAME + LAG
+    look = rebuild.AFTER * FRAME  # also covers LAG + FADE, which isolation needs
     delay = hop + look
     status = "idle"
-    past = rebuild.BEFORE * FRAME
+    past = RATE * 4 // 5  # history for telling normal, quiet and whispered speech apart; costs no delay
     ahead = hop + rebuild.AFTER * FRAME  # samples the rebuilder sees from the start of a hop
 
     def __init__(self, tools: "_Tools", only_me: bool):
@@ -79,7 +82,7 @@ class _Full:
         self._raw = np.zeros(self.past, np.float32)  # starts `past` samples before the current hop
         self._clean = np.zeros(0, np.float32)  # isolated sound from the start of the current hop
         self._isolating = False
-        self._route, self._quiet_hops = "normal", 0
+        self._route, self._quiet_hops, self._toned_hops = "normal", 0, 0
         self._level = tools.profile.usual_db
         self._boost = 0.0
         self._tail = np.zeros(FADE, np.float32)
@@ -106,12 +109,12 @@ class _Full:
     def _choose_route(self) -> bool:
         """Pick normal, quiet or whisper for this hop. Returns whether anything is being said."""
         p = self._tools.profile
-        window = self._raw[max(0, self.past - RATE // 2) : self.past + self.delay]
+        window = self._raw[: self.past + self.delay]
         db = frame_db(window)
         loud = db > max(self._tools.floor_db, np.percentile(db, 95) - 25)
         if loud[-(self.delay // FRAME) :].mean() < 0.15:
             self._idle += 1
-            return self._idle < 2
+            return self._idle < IDLE_HOPS
         self._idle = 0
         self._level = float(10 * np.log10((10 ** (db[loud] / 10)).mean()))
         below = p.usual_db - self._level
@@ -123,9 +126,15 @@ class _Full:
         if self._route == "normal":
             # Sentences start and end softly, so wait for a second opinion unless it is plainly a whisper.
             certain = below > 12 and tone < 0.2 and loud.sum() >= 20
-            if not certain and self._quiet_hops < 3:
+            if not certain and self._quiet_hops < UNSURE_HOPS:
                 return True
-        self._route = "whisper" if tone < (0.35 if self._route == "whisper" else 0.2) else "quiet"
+        if self._route == "whisper":
+            # One breathy or noisy moment is not a change of voice.
+            self._toned_hops = self._toned_hops + 1 if tone >= 0.35 else 0
+            if self._toned_hops < TONED_HOPS:
+                return True
+        self._toned_hops = 0
+        self._route = "whisper" if tone < 0.2 else "quiet"
         return True
 
     def _render(self, speaking: bool) -> tuple[np.ndarray, str]:
@@ -147,8 +156,8 @@ class _Full:
         self._gate_level = volume if speaking else 0.0
         if not self._gate_level:
             return np.zeros(self.hop + FADE, np.float32), "idle" if volume else "blocked"
-        window = self._raw[: rebuild.WINDOW - 80] * gain(rebuild.INPUT_DB - self._level)
-        return t.rebuilder.convert(np.clip(window, -1, 1), FADE) * volume, "rebuilding"
+        window = self._raw[self.past - rebuild.BEFORE * FRAME : self.past + self.ahead] * gain(rebuild.INPUT_DB - self._level)
+        return t.rebuilder.convert(np.clip(window, -1, 1), FADE, self._tail) * volume, "rebuilding"
 
     def _isolated(self, raw: np.ndarray, speaking: bool) -> tuple[np.ndarray, str]:
         t, n = self._tools, self.hop + FADE
@@ -194,6 +203,9 @@ class _Tools:
         self.normal_gate = Gate(profile.normal_print, profile.normal_threshold)
         self.whisper_gate = Gate(profile.whisper_print, profile.whisper_threshold, trusting=False)
         self.rebuilder = rebuild.Rebuilder(profile.keys, profile.values, profile.rebuilt_gain)
+        # Load every model now; otherwise the first whisper of a meeting would stall while they load.
+        self.rebuilder.convert(np.zeros(rebuild.WINDOW - 80, np.float32))
+        voiceprint(np.zeros(RATE, np.float32))
         self.floor_db = max(-75.0, profile.whisper_db - 12)
 
 
