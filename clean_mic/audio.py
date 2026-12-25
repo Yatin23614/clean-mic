@@ -29,7 +29,10 @@ def _devices(kind: str) -> list[tuple[int, str]]:
 
 
 def list_mics() -> list[tuple[int, str]]:
-    return [(i, name) for i, name in _devices("input") if "cable" not in name.lower()]
+    """Real microphones, the one Windows uses by default first."""
+    found = [(i, name) for i, name in _devices("input") if "cable" not in name.lower()]
+    usual = {api.get("default_input_device") for api in sd.query_hostapis()}
+    return sorted(found, key=lambda mic: mic[0] not in usual)
 
 
 def find_cable() -> int | None:

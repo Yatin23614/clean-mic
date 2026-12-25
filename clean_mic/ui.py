@@ -241,15 +241,16 @@ class Window(QWidget):
 
     def _describe(self) -> None:
         """Show the one thing that matters now, with the button that moves things forward."""
-        if not self._profile:
+        if not self.mics.count():
+            text = ("No microphone found", "Plug one in, then check again. If one is connected, allow desktop apps to use it "
+                    "in Windows Settings, Privacy, Microphone.", "Space  check again", self._check_again)
+        elif not self._profile:
             text = ("Let's learn your voice", "Read a few sentences aloud. It takes about 2 minutes and stays on this "
                     "computer.", "Space  start", self.open_learn)
         elif self._cable() is None:
             text = ("One thing to install", "Meeting apps need a free virtual cable (VB-CABLE) to hear Clean Mic. "
                     "Install it, restart Windows, then open Clean Mic again.", "Space  open the download page",
                     lambda: QDesktopServices.openUrl(QUrl(CABLE_PAGE)))
-        elif not self.mics.count():
-            text = ("No microphone found", "Plug one in, then check again.", "Space  check again", self._check_again)
         elif self._live:
             text = ("Your clean mic is live", "In Zoom, Meet or Teams, choose “CABLE Output” as the microphone.",
                     "Space  pause", self.stop)

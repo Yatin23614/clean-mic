@@ -203,3 +203,13 @@ def test_no_text_is_cut_off(window):
     for text in (window.headline, window.detail, window.message):
         assert text.height() >= text.heightForWidth(text.width())
     assert window.main_button.height() >= window.main_button.sizeHint().height()
+
+
+def test_first_run_without_a_microphone_says_so(app, tmp_path, monkeypatch):
+    monkeypatch.setattr(audio, "list_mics", lambda: [])
+    w = shown(tmp_path)
+    assert w.headline.text() == "No microphone found"
+    monkeypatch.setattr(audio, "list_mics", lambda: [(1, "Headset")])
+    QTest.keyClick(w, Qt.Key.Key_Space)
+    assert w.headline.text() == "Let's learn your voice"
+    w.close()

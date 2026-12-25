@@ -65,8 +65,15 @@ Own name and mark; no Claude logo or wordmark. **(call)**
   themselves. It appears as "CABLE Output" unless renamed in Windows sound settings.
 - Known limit: someone talking loudly over a whisper is not removed reliably.
 - Licences: VoxLock, sherpa-onnx Apache-2.0; kNN-VC MIT.
-- Built on Linux: Windows audio, the driver and a real microphone cannot be tested here. Under Wine the
-  Windows packages import together and the models load; the engine itself could not run there (Wine lacks an instruction set).
+- Built on Linux and tested as a Windows program under Wine with a virtual microphone and cable: normal speech
+  unchanged, whisper rebuilt with 0% word errors, another speaker 15 dB quieter. Not yet tried on a real Windows PC.
+
+## Installer
+One per-user `CleanMic-Setup.exe` (NSIS) with its own Python, libraries and models; no downloads or administrator
+rights. Start menu and desktop shortcuts, an entry in Windows' app list, and an uninstaller that keeps the learned voice
+unless told otherwise. It will not replace files while the app is open. A second start shows the open window. It is not
+code-signed, which would need a paid certificate, so Windows shows a warning. numpy and Qt are pinned to versions that
+also run under Wine, so the tested build is the shipped build. **(call)**
 
 ## Left to the builder
 Python, onnxruntime, sounddevice, PySide6; thresholds; packaging.

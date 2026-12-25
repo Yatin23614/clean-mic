@@ -63,6 +63,14 @@ def test_finds_each_mic_once_and_the_cable(devices):
     assert audio.find_cable() == 4
 
 
+def test_the_default_mic_comes_first(devices, monkeypatch):
+    second = {"name": "Headset", "hostapi": 1, "max_input_channels": 1, "max_output_channels": 0}
+    monkeypatch.setattr(audio.sd, "query_devices", lambda: DEVICES + [second])
+    monkeypatch.setattr(audio.sd, "query_hostapis",
+                        lambda: [{"name": "MME"}, {"name": "Windows WASAPI", "default_input_device": 5}])
+    assert audio.list_mics() == [(5, "Headset"), (1, "Microphone (USB)")]
+
+
 def test_no_cable_installed(devices, monkeypatch):
     monkeypatch.setattr(audio.sd, "query_devices", lambda: DEVICES[:2])
     assert audio.find_cable() is None

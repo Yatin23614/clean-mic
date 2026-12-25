@@ -1,0 +1,18 @@
+Clean Mic includes these works, unchanged unless noted. Their full licence texts are in the "site" folder (each
+package's .dist-info folder), in DLLs\PYTHON-LICENSE.txt, or at the address given.
+
+Python 3.12                PSF licence       https://www.python.org
+NumPy                      BSD-3-Clause      https://numpy.org
+ONNX Runtime               MIT               https://github.com/microsoft/onnxruntime
+sherpa-onnx                Apache-2.0        https://github.com/k2-fsa/sherpa-onnx
+sounddevice, PortAudio     MIT               https://github.com/spatialaudio/python-sounddevice
+Qt 6 and PySide6           LGPL-3.0          https://www.qt.io, https://code.qt.io/pyside/pyside-setup.git
+                           Used as separate library files in site\PySide6, which you may replace with your own build.
+VoxLock model              Apache-2.0        https://github.com/arbazsiddiqui/voxlock
+WeSpeaker CAM++ model      Apache-2.0 code   https://github.com/wenet-e2e/wespeaker (trained on VoxCeleb)
+kNN-VC vocoder             MIT               https://github.com/bshall/knn-vc (converted to ONNX)
+WavLM-Large encoder        MIT               https://github.com/microsoft/unilm/tree/master/wavlm
+                           (first 6 layers, converted to ONNX and compressed)
+Microsoft Visual C++ runtime files, redistributed under Microsoft's terms.
+
+VB-CABLE is a separate product by VB-Audio and is not included: https://vb-audio.com/Cable/
