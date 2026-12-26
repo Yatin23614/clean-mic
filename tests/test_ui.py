@@ -13,7 +13,7 @@ from clean_mic.sound import RATE
 
 
 class FakeEngine:
-    delay, status, level = 0, "normal", -30.0
+    delay, status, level, unfamiliar_mic = 0, "normal", -30.0, False
 
     def __init__(self, profile, only_me=True, sound_normal=False):
         self.state = (only_me, sound_normal)
@@ -227,3 +227,34 @@ def test_window_shrinks_to_the_page_shown(app, tmp_path):
     QTest.qWait(80)
     assert w.height() == tall
     w.close()
+
+
+def finished_test(w):
+    w.start_test()
+    settle(w, lambda: w.test_title.text() == "Hear the difference")
+    return w.test_note.text()
+
+
+def test_the_test_page_only_asks_for_a_whisper_when_it_will_be_rebuilt(window):
+    window.start_test()
+    assert "then a whisper" not in window.test_note.text()
+    settle(window, lambda: window.test_title.text() == "Hear the difference")
+    window.back()
+    window.sound_normal.click()
+    window.start_test()
+    assert "then a whisper" in window.test_note.text()
+
+
+def test_a_deleted_voice_is_explained(window, monkeypatch):
+    monkeypatch.setattr(FakeEngine, "push", lambda self, x: x * 0.01)
+    assert "learn your voice again" in finished_test(window)
+
+
+def test_an_unfamiliar_microphone_is_explained(window, monkeypatch):
+    monkeypatch.setattr(FakeEngine, "unfamiliar_mic", True)
+    assert "different on this microphone" in finished_test(window)
+
+
+def test_an_unfamiliar_microphone_is_mentioned_while_live(window, monkeypatch):
+    monkeypatch.setattr(FakeEngine, "unfamiliar_mic", True)
+    settle(window, lambda: "different on this microphone" in window.message.text())

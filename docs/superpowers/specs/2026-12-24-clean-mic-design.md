@@ -68,6 +68,12 @@ Own name and mark; no Claude logo or wordmark. **(call)**
 - Built on Linux and tested as a Windows program under Wine with a virtual microphone and cable: normal speech
   unchanged, whisper rebuilt with 0% word errors, another speaker 15 dB quieter. Not yet tried on a real Windows PC.
 
+## Never deleting the user
+Isolation removes whispers, and can remove the user's own voice on a microphone that sounds different from the one it was
+learned on. So whenever it deletes most of what is said, the untouched sound is compared with the user's voiceprints; if
+it is the user, the untouched sound goes through. This takes about 1 second of speech the first time, and other people
+are still blocked. The window then suggests learning the voice again on that microphone.
+
 ## Installer
 One per-user `CleanMic-Setup.exe` (NSIS) with its own Python, libraries and models; no downloads or administrator
 rights. Start menu and desktop shortcuts, an entry in Windows' app list, and an uninstaller that keeps the learned voice

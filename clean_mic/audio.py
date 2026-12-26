@@ -83,10 +83,20 @@ class Recorder:
         return self.take()
 
 
+def _speakers() -> int | None:
+    """None for the usual speakers. Installing VB-CABLE can make the cable itself the usual one, and sound played there
+    is never heard, so then the first real speakers are used."""
+    usual = sd.query_devices(kind="output")["name"].lower()
+    if CABLE_IN not in usual and "cable in" not in usual:
+        return None
+    return next((i for i, name in _devices("output") if "cable" not in name.lower()), None)
+
+
 def play(x: np.ndarray) -> None:
     """Play through the normal speakers without waiting for the end."""
     try:
-        sd.play(x, RATE)
+        speakers = _speakers()
+        sd.play(x, RATE, device=speakers, extra_settings=None if speakers is None else _shared())
     except (sd.PortAudioError, ValueError) as error:
         raise DeviceProblem("I couldn't play sound. Check that speakers or headphones are connected.") from error
 

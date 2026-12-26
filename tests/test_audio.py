@@ -146,3 +146,12 @@ def test_unplugging_and_engine_errors_are_noticed(devices):
     time.sleep(0.4)
     assert not live.alive and "boom" in live.problem
     live.stop()
+
+
+@pytest.mark.parametrize("usual, expected", [("Speakers", None), ("CABLE Input (VB-Audio Virtual Cable)", 3)])
+def test_playback_never_goes_into_the_cable(devices, monkeypatch, usual, expected):
+    played = []
+    monkeypatch.setattr(audio.sd, "query_devices", lambda kind=None: {"name": usual} if kind else DEVICES)
+    monkeypatch.setattr(audio.sd, "play", lambda x, rate, device, extra_settings: played.append(device))
+    audio.play(np.zeros(10, np.float32))
+    assert played == [expected]
