@@ -1,3 +1,3 @@
-# Clean Mic 1.0.1 update
+# Clean Mic 1.0.2 update
 
 For computers that already have Clean Mic. Extract the whole ZIP, then open **Update Clean Mic**.

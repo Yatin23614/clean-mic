@@ -8,6 +8,7 @@ from . import models
 from .sound import FRAME, RATE, frame_db
 
 CLIP = int(1.2 * RATE)
+WHISPER_CLIP = 3 * RATE
 ENOUGH = int(0.8 * RATE)
 PAUSE = int(0.3 * RATE)
 RECHECK = int(0.2 * RATE)
@@ -47,18 +48,25 @@ class Gate:
 
     Each new utterance starts at 1, so the user is never cut off while the evidence builds up. The exception is
     the few seconds after someone with a similar voice was caught: then it starts faint until confirmed.
-    With trusting=False it stays wary until the user has been recognised once (whispers and room noise look alike)."""
+    With trusting=False (for whispers, which look like room noise) it stays wary until the user has been recognised
+    once, and gathers more evidence, across pauses, because short whispers say little about who is whispering."""
 
     def __init__(self, print_: np.ndarray, threshold: float, trusting: bool = True):
         self._print, self._threshold, self._trusting = print_, threshold, trusting
+        self._clip = CLIP if trusting else WHISPER_CLIP
         self.recognised = False  # whether the last voice that was checked was the user's
         self.reset()
 
     def reset(self) -> None:
         self._wary = 0 if self._trusting else 1
+        self._rejected = True
         self._new_utterance()
 
     def _new_utterance(self) -> None:
+        if not self._trusting and not self._rejected:
+            self._quiet = 0
+            return
+        self._rejected = False
         self._heard = np.zeros(0, np.float32)
         self._total = self._quiet = self._unchecked = self._doubts = 0
         self.volume = FAINT if self._wary > 0 else 1.0
@@ -78,7 +86,7 @@ class Gate:
             return self.volume
         self._quiet = 0
         new = x[: len(speaking)][speaking]
-        self._heard = np.concatenate([self._heard, new])[-CLIP:]
+        self._heard = np.concatenate([self._heard, new])[-self._clip :]
         self._total += len(new)
         self._unchecked += len(new)
         if self._total >= (WARY_ENOUGH if self._wary else ENOUGH) and self._unchecked >= RECHECK:
@@ -92,9 +100,10 @@ class Gate:
     def _judge(self, likeness: float) -> None:
         """One close call must never mute the user, so blocking takes clear or repeated evidence."""
         if likeness >= self._threshold:
-            self._doubts = 0
+            self._doubts, self._rejected = 0, False
             self.recognised, self.volume, self._wary = True, 1.0, 0
             return
         self._doubts += 1
         if self._total >= ENOUGH and (likeness < self._threshold - CLEARLY or self._doubts >= 3):
             self.recognised, self.volume, self._wary = False, 0.0, WARY_FOR
+            self._rejected = True

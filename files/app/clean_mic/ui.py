@@ -16,6 +16,8 @@ from .widgets import ACCENT, GOOD, SOFT, STYLE, WARN, Meter, Panel, Switch, box,
 
 CABLE_PAGE = "https://vb-audio.com/Cable/"
 TEST_SECONDS = 10
+NEW_MIC = ("Your voice sounds different on this microphone, so noise removal is limited. Press L on the main page to "
+           "learn your voice again with it.")
 DOING = {
     "idle": ("listening", SOFT),
     "normal": ("your voice is coming through", GOOD),
@@ -404,7 +406,9 @@ class Window(QWidget):
         diary.note("test: recording")
         self._show(self._test)
         self.test_title.setText("Say something")
-        self.test_note.setText("Try your normal voice, then a whisper. Your meeting mic is paused meanwhile.")
+        self.test_note.setText(("Try your normal voice, then a whisper." if self.sound_normal.isChecked() else
+                                "Talk in your normal voice. A whisper stays a whisper, because “Make it sound normal” is off.")
+                               + " Your meeting mic is paused meanwhile.")
         for b in (self.hear_before, self.hear_after, self.again):
             b.setEnabled(False)
         QTimer.singleShot(TEST_SECONDS * 1000, self._test_recorded)
@@ -418,19 +422,33 @@ class Window(QWidget):
                    f"sound normal {self.sound_normal.isChecked()}")
         self.test_title.setText("Cleaning it up...")
         p, me, normal = self._profile, self.only_me.isChecked(), self.sound_normal.isChecked()
-        self._run(lambda _: (x, clean(Engine(p, me, normal), x)), self._tested)
+        def work(_):
+            engine = Engine(p, me, normal)
+            return x, clean(engine, x), engine.unfamiliar_mic
 
-    def _tested(self, pair) -> None:
-        self._before, self._after = pair
-        diary.note("test: ready to play")
+        self._run(work, self._tested)
+
+    def _tested(self, result) -> None:
+        self._before, self._after, unfamiliar = result
+        before, after = level_db(self._before), level_db(self._after)
+        diary.note(f"test: ready to play, before {before:.0f} dB, after {after:.0f} dB, unfamiliar mic {unfamiliar}")
         self.test_title.setText("Hear the difference")
         on = [s for s, w in (("only my voice", self.only_me), ("sound normal", self.sound_normal)) if w.isChecked()]
-        self.test_note.setText("Switched on: " + (", ".join(on) or "nothing") + ". Nothing you recorded is kept.")
+        note = "Switched on: " + (", ".join(on) or "nothing") + ". Nothing you recorded is kept."
+        if before < -60:
+            note = "I hardly heard anything. Check that the right microphone is chosen and not muted, then test again."
+        elif unfamiliar:
+            note = NEW_MIC
+        elif after < before - 15:
+            note = "Most of this was removed, because it didn't sound like the voice I learned. If it was you, go back " \
+                   "and press L to learn your voice again."
+        self.test_note.setText(note)
+        self._fit()
         for b in (self.hear_before, self.hear_after, self.again):
             b.setEnabled(True)
 
     def _play(self, x) -> None:
-        diary.note("playing")
+        diary.note(f"playing {level_db(x):.0f} dB")
         try:
             audio.play(x)
         except audio.DeviceProblem as problem:
@@ -453,6 +471,8 @@ class Window(QWidget):
                 return
             self.meter.show_level(self._engine.level, self._profile.usual_db)
             text, colour = DOING[self._engine.status]
+            if self._engine.unfamiliar_mic and not self.message.text():
+                self.say(NEW_MIC)
             if self._live.dropped > RATE:
                 text, colour = "this computer is struggling; close other heavy apps", WARN
             self.doing.setText(f"● {text}")

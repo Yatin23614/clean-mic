@@ -8,6 +8,7 @@ import numpy as np
 from . import diary, rebuild
 from .isolate import LAG, Isolator
 from .profile import Profile, write_wav
+from .rescue import SafeIsolator
 from .sound import FRAME, RATE, frame_db, gain, level_db, voiced_fraction
 from .voiceprint import Gate, voiceprint
 
@@ -17,6 +18,7 @@ QUIET_ENTER, QUIET_LEAVE = 8.0, 5.0
 MAX_BOOST = 30.0
 IDLE_HOPS = 5  # about 0.6 s without speech
 TONED_HOPS = 3  # about 0.4 s of vocal tone before a whisper counts as quiet speech
+TONELESS_HOPS = 3
 UNSURE_HOPS = 8  # about 1 s of quiet before normal speech counts as quiet
 
 
@@ -53,7 +55,7 @@ class _Basic:
 
     def _hop(self, x: np.ndarray) -> tuple[np.ndarray, str]:
         y = self._tools.normal.push(x)
-        volume = self._tools.normal_gate.feed(y, self._tools.floor_db)
+        volume = self._tools.own_volume(y)
         y = y * _glide(self._gate_level, volume, len(y))
         self._gate_level = volume
         return y, "normal" if volume else "blocked"
@@ -82,7 +84,7 @@ class _Full:
         self._raw = np.zeros(self.past, np.float32)  # starts `past` samples before the current hop
         self._clean = np.zeros(0, np.float32)  # isolated sound from the start of the current hop
         self._isolating = False
-        self._route, self._quiet_hops, self._toned_hops = "normal", 0, 0
+        self._route, self._quiet_hops, self._toned_hops, self._toneless_hops = "normal", 0, 0, 0
         self._level = tools.profile.usual_db
         self._boost = 0.0
         self._tail = np.zeros(FADE, np.float32)
@@ -119,7 +121,13 @@ class _Full:
         self._level = float(10 * np.log10((10 ** (db[loud] / 10)).mean()))
         below = p.usual_db - self._level
         tone = voiced_fraction(window)
-        if below < (QUIET_ENTER if self._route == "normal" else QUIET_LEAVE):
+        # A whisper can be nearly as loud as speech, but it has no vocal tone for long stretches.
+        toneless = tone < 0.1 and below > 3 and loud.sum() >= 20
+        self._toneless_hops = self._toneless_hops + 1 if toneless else 0
+        if self._route != "whisper" and self._toneless_hops >= TONELESS_HOPS:
+            self._route, self._toned_hops = "whisper", 0
+            return True
+        if below < (QUIET_ENTER if self._route == "normal" else QUIET_LEAVE) and not (self._route == "whisper" and tone < 0.2):
             self._route, self._quiet_hops = "normal", 0
             return True
         self._quiet_hops += 1
@@ -171,12 +179,12 @@ class _Full:
             self._isolating = True
         fresh = t.normal.push(new)
         self._clean = np.concatenate([self._clean, fresh])
-        volume = t.normal_gate.feed(fresh, t.floor_db)
+        volume = t.own_volume(fresh)
         if volume < 1 and not self._only_me:
             y, status = self._raised(raw, 0.0), "normal"  # other people are welcome, but not boosted
         else:
             # Only raise a voice already recognised as the user's, never an unknown one.
-            quiet = self._route == "quiet" and speaking and t.normal_gate.recognised
+            quiet = self._route == "quiet" and speaking and (t.normal_gate.recognised or t.normal.active)
             boost = float(np.clip(t.profile.usual_db - self._level, 0, MAX_BOOST)) if quiet else 0.0
             y = self._raised(self._clean[:n], boost) * _glide(self._gate_level, volume, n)
             self._gate_level = volume
@@ -200,7 +208,9 @@ class _Tools:
         with tempfile.TemporaryDirectory() as folder:
             sample = Path(folder) / "sample.wav"
             write_wav(sample, profile.normal_sample)
-            self.normal = Isolator(str(sample))
+            isolator = Isolator(str(sample))
+        self.floor_db = max(-75.0, profile.whisper_db - 12)
+        self.normal = SafeIsolator(isolator, profile.normal_print, profile.whisper_print, self.floor_db)
         diary.note("loading voiceprints")
         self.normal_gate = Gate(profile.normal_print, profile.normal_threshold)
         self.whisper_gate = Gate(profile.whisper_print, profile.whisper_threshold, trusting=False)
@@ -209,8 +219,12 @@ class _Tools:
         # Load every model now; otherwise the first whisper of a meeting would stall while they load.
         self.rebuilder.convert(np.zeros(rebuild.WINDOW - 80, np.float32))
         voiceprint(np.zeros(RATE, np.float32))
-        self.floor_db = max(-75.0, profile.whisper_db - 12)
         diary.note("engine ready")
+
+    def own_volume(self, isolated: np.ndarray) -> float:
+        """1 while the user is speaking, 0 while it is someone else."""
+        volume = self.normal_gate.feed(isolated, self.floor_db)
+        return 1.0 if self.normal.active else volume
 
 
 class Engine:
@@ -231,6 +245,11 @@ class Engine:
     @property
     def delay(self) -> int:
         return self._mode.delay
+
+    @property
+    def unfamiliar_mic(self) -> bool:
+        """The user's voice sounds different from when it was learned, usually because the microphone changed."""
+        return self._tools.normal.unfamiliar_mic
 
     def set(self, only_me: bool | None = None, sound_normal: bool | None = None) -> None:
         """Safe to call from the window while sound is running; takes effect at the next push."""
