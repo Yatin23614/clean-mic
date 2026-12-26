@@ -1,5 +1,6 @@
 """The window: switches, level, learning a voice, and the before/after test."""
 import json
+import traceback
 from pathlib import Path
 
 import numpy as np
@@ -8,7 +9,7 @@ from PySide6.QtGui import QDesktopServices, QKeySequence, QShortcut
 from PySide6.QtWidgets import (QAbstractButton, QApplication, QComboBox, QHBoxLayout, QLabel, QSizePolicy,
                                QStackedWidget, QVBoxLayout, QWidget)
 
-from . import audio, profile as profiles, script
+from . import audio, diary, profile as profiles, script
 from .engine import Engine
 from .sound import RATE, level_db
 from .widgets import ACCENT, GOOD, SOFT, STYLE, WARN, Meter, Panel, Switch, box, button, label, terminal_font
@@ -41,6 +42,7 @@ class Job(QThread):
         except (profiles.BadSample, audio.DeviceProblem) as problem:
             self.failed.emit(str(problem))
         except Exception as error:
+            diary.note("problem:\n" + traceback.format_exc())
             self.failed.emit(f"Something went wrong: {error}")
 
 
@@ -220,6 +222,7 @@ class Window(QWidget):
 
     def _go_live(self, engine) -> None:
         self._engine = engine
+        diary.note("going live")
         engine.set(self.only_me.isChecked(), self.sound_normal.isChecked())
         try:
             self._live = audio.Live(engine, self.mics.currentData(), self._cable())
@@ -279,6 +282,10 @@ class Window(QWidget):
             for text in self._pages.currentWidget().findChildren(QLabel):
                 if text.wordWrap() and text.width() > 200:
                     text.setMinimumHeight(max(text.heightForWidth(text.width()), 130 if text is self.sentence else 0))
+            page = self._pages.currentWidget().layout()  # the stack itself would keep room for its tallest page
+            page.activate()
+            wraps = page.hasHeightForWidth()
+            self._pages.setFixedHeight(page.totalHeightForWidth(self._pages.width()) if wraps else page.sizeHint().height())
             self.adjustSize()
         QTimer.singleShot(0, fit)
         QTimer.singleShot(30, fit)  # wrapped text settles one layout pass later
@@ -394,6 +401,7 @@ class Window(QWidget):
             return
         if not self._record():
             return
+        diary.note("test: recording")
         self._show(self._test)
         self.test_title.setText("Say something")
         self.test_note.setText("Try your normal voice, then a whisper. Your meeting mic is paused meanwhile.")
@@ -406,12 +414,15 @@ class Window(QWidget):
             return
         x = self._recorder.stop()
         self._recorder = None
+        diary.note(f"test: recorded {len(x) / RATE:.1f} s, only my voice {self.only_me.isChecked()}, "
+                   f"sound normal {self.sound_normal.isChecked()}")
         self.test_title.setText("Cleaning it up...")
         p, me, normal = self._profile, self.only_me.isChecked(), self.sound_normal.isChecked()
         self._run(lambda _: (x, clean(Engine(p, me, normal), x)), self._tested)
 
     def _tested(self, pair) -> None:
         self._before, self._after = pair
+        diary.note("test: ready to play")
         self.test_title.setText("Hear the difference")
         on = [s for s, w in (("only my voice", self.only_me), ("sound normal", self.sound_normal)) if w.isChecked()]
         self.test_note.setText("Switched on: " + (", ".join(on) or "nothing") + ". Nothing you recorded is kept.")
@@ -419,6 +430,7 @@ class Window(QWidget):
             b.setEnabled(True)
 
     def _play(self, x) -> None:
+        diary.note("playing")
         try:
             audio.play(x)
         except audio.DeviceProblem as problem:

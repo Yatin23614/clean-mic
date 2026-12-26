@@ -23,6 +23,7 @@ QPushButton:focus {{ border: 2px solid {ACCENT}; padding: 8px 13px; }}
 QPushButton:disabled {{ color: #857d71; }}
 QPushButton[role="main"] {{ background: {ACCENT}; color: #1b1512; border-color: {ACCENT}; font-weight: 600; }}
 QPushButton[role="main"]:hover {{ background: #f29a72; }}
+QPushButton[role="main"]:disabled {{ background: transparent; border-color: {LINE}; color: #857d71; }}
 QPushButton[role="main"]:focus {{ border: 2px solid {INK}; }}
 QPushButton[role="window"] {{ border: none; font-size: 16px; padding: 2px; }}
 QPushButton[role="window"]:hover {{ background: {LINE}; }}

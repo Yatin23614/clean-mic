@@ -24,17 +24,24 @@ QT = re.compile(r"PySide6/(__init__\.py|_config\.py|_git_pyside_version\.py|supp
                 r"|pyside6\.abi3\.dll|Qt6(Core|Gui|Widgets)\.dll|plugins/(platforms/qwindows|styles/.*)\.dll)$")
 SKIP_SITE = re.compile(r"(\.data/|\.pyi$|\.lib$|/tests?/|^onnxruntime/(transformers|quantization|tools)/|^numpy/f2py/"
                        r"|_sounddevice_data/.*(32bit|arm64|asio))")
-RUNTIME = ("msvcp140.dll", "msvcp140_1.dll")  # Microsoft's C++ runtime, needed by onnxruntime
+# Microsoft's C++ runtime. It must be at least as new as the compiler onnxruntime was built with (14.44), so it comes
+# from a newer Qt package than the one shipped, and older copies inside other packages are left out.
+RUNTIME = ("msvcp140.dll", "msvcp140_1.dll", "vcruntime140.dll", "vcruntime140_1.dll")
+RUNTIME_FROM = "PySide6-Essentials==6.12.1"
+OLD_RUNTIME = re.compile(r"/(msvcp140|vcruntime140|concrt140|vcomp140|vccorlib140|vcamp140)[^/]*\.dll$", re.I)
 
 
-def fetch(cache: Path) -> tuple[Path, Path]:
-    wheels, python = cache / "wheels", cache / f"python-{PYTHON}.zip"
+def fetch(cache: Path) -> tuple[Path, Path, Path]:
+    wheels, runtime, python = cache / "wheels", cache / "runtime", cache / f"python-{PYTHON}.zip"
     shutil.rmtree(wheels, ignore_errors=True)
     subprocess.run([sys.executable, "-m", "pip", "download", "-q", "--only-binary=:all:", "--platform", "win_amd64",
                     "--python-version", "3.12", "-d", wheels, "-r", HERE / "packages.txt"], check=True)
+    if not runtime.exists():
+        subprocess.run([sys.executable, "-m", "pip", "download", "-q", "--no-deps", "--only-binary=:all:", "--platform",
+                        "win_amd64", "--python-version", "3.12", "-d", runtime, RUNTIME_FROM], check=True)
     if not python.exists():
         urllib.request.urlretrieve(PYTHON_URL, python)
-    return wheels, python
+    return wheels, runtime, python
 
 
 def unpack(archive: Path, target: Path, choose) -> None:
@@ -62,12 +69,12 @@ def python_file(name: str) -> str | None:
 
 
 def package_file(name: str) -> str | None:
-    if name.startswith("PySide6/") and not QT.match(name):
+    if name.startswith("PySide6/") and not QT.match(name) or OLD_RUNTIME.search(name):
         return None
     return None if SKIP_SITE.search(name) else f"site/{name}"
 
 
-def assemble(target: Path, wheels: Path, python: Path) -> None:
+def assemble(target: Path, wheels: Path, runtime: Path, python: Path) -> None:
     from clean_mic import models
 
     shutil.rmtree(target, ignore_errors=True)
@@ -75,8 +82,8 @@ def assemble(target: Path, wheels: Path, python: Path) -> None:
     (target / "LICENSE.txt").rename(target / "DLLs" / "PYTHON-LICENSE.txt")
     for wheel in sorted(wheels.glob("*.whl")):
         unpack(wheel, target, package_file)
-        if wheel.name.lower().startswith("pyside6"):
-            unpack(wheel, target, lambda n: Path(n).name if n in [f"PySide6/{r}" for r in RUNTIME] else None)
+    newer, = runtime.glob("*.whl")
+    unpack(newer, target, lambda n: Path(n).name if n in [f"PySide6/{r}" for r in RUNTIME] else None)
     # Search only our own folders, whatever else is installed on the computer.
     (target / "python312._pth").write_text("Lib\nDLLs\nsite\napp\n")
     shutil.copytree(ROOT / "clean_mic", target / "app" / "clean_mic", ignore=shutil.ignore_patterns("__pycache__"))

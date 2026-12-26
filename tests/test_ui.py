@@ -213,3 +213,17 @@ def test_first_run_without_a_microphone_says_so(app, tmp_path, monkeypatch):
     QTest.keyClick(w, Qt.Key.Key_Space)
     assert w.headline.text() == "Let's learn your voice"
     w.close()
+
+
+def test_window_shrinks_to_the_page_shown(app, tmp_path):
+    w = shown(tmp_path)
+    QTest.qWait(80)
+    tall = w.height()
+    w._show(w._test)
+    w.test_note.setText("Long enough to need a second line, as the real instructions on this page do every time.")
+    QTest.qWait(80)
+    assert w.height() < 400 < tall
+    w.back()
+    QTest.qWait(80)
+    assert w.height() == tall
+    w.close()

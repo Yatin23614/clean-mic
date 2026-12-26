@@ -5,7 +5,7 @@ from pathlib import Path
 
 import numpy as np
 
-from . import rebuild
+from . import diary, rebuild
 from .isolate import LAG, Isolator
 from .profile import Profile, write_wav
 from .sound import FRAME, RATE, frame_db, gain, level_db, voiced_fraction
@@ -196,17 +196,21 @@ class _Tools:
 
     def __init__(self, profile: Profile):
         self.profile = profile
+        diary.note("loading voice isolation")
         with tempfile.TemporaryDirectory() as folder:
             sample = Path(folder) / "sample.wav"
             write_wav(sample, profile.normal_sample)
             self.normal = Isolator(str(sample))
+        diary.note("loading voiceprints")
         self.normal_gate = Gate(profile.normal_print, profile.normal_threshold)
         self.whisper_gate = Gate(profile.whisper_print, profile.whisper_threshold, trusting=False)
+        diary.note("loading whisper rebuilding")
         self.rebuilder = rebuild.Rebuilder(profile.keys, profile.values, profile.rebuilt_gain)
         # Load every model now; otherwise the first whisper of a meeting would stall while they load.
         self.rebuilder.convert(np.zeros(rebuild.WINDOW - 80, np.float32))
         voiceprint(np.zeros(RATE, np.float32))
         self.floor_db = max(-75.0, profile.whisper_db - 12)
+        diary.note("engine ready")
 
 
 class Engine:

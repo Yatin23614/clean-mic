@@ -38,7 +38,8 @@ Keys work while the Clean Mic window is in front.
 - **Whispering while someone near you talks loudly** does not work well: their voice masks yours.
 - **Computer:** a processor with 4 or more cores from the last few years. No graphics card needed.
 - **Your voice sample** is in `%LOCALAPPDATA%\CleanMic`. "Delete my voice" removes it.
-- **If something goes wrong,** details are written to `error.log` in the same folder.
+- **If something goes wrong,** details are in `error.log` and `activity.log` in the same folder.
+  They hold no sound and nothing you said.
 
 ## For developers
 
